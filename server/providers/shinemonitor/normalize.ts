@@ -138,6 +138,18 @@ function parseUnixMillis(value: string | undefined): Date | null {
   return null
 }
 
+function extractWallClockTime(value: string | undefined): string | null {
+  if (!value) {
+    return null
+  }
+  const trimmed = value.trim()
+  const match = trimmed.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+  if (!match) {
+    return null
+  }
+  return `${match[1]}:${match[2]}:${match[3] ?? '00'}`
+}
+
 function combinePlantDateTime(
   idField: string | undefined,
   tsField: string | undefined,
@@ -161,6 +173,18 @@ function parseTimestamp(
   const fromUnix = parseUnixMillis(idField) ?? parseUnixMillis(tsField)
   if (fromUnix) {
     return fromUnix.toISOString()
+  }
+
+  // `queryDeviceDataOneDay` is keyed by plant calendar date; realtime rows often carry
+  // a stale year/date in column 0 while power fields are current (SolarMust app ignores it).
+  if (plantDateYmd) {
+    const time = extractWallClockTime(tsField) ?? extractWallClockTime(idField)
+    if (time) {
+      const anchored = parsePlantDateTimeString(`${plantDateYmd} ${time}`)
+      if (anchored) {
+        return anchored.toISOString()
+      }
+    }
   }
 
   const combined = combinePlantDateTime(idField, tsField, plantDateYmd)
@@ -221,7 +245,10 @@ function pickLatestDataRow(
     .map((row) => {
       const values = rowValues(row)
       const updatedAt = extractRowTimestamp(values, titleIndex, plantDateYmd)
-      const t = updatedAt ? new Date(updatedAt).getTime() : Number.NEGATIVE_INFINITY
+      let t = updatedAt ? new Date(updatedAt).getTime() : Number.NEGATIVE_INFINITY
+      if (row.realtime === true && !updatedAt) {
+        t = Number.POSITIVE_INFINITY
+      }
       return { row, t, realtime: row.realtime === true }
     })
     .filter(entry => Number.isFinite(entry.t))

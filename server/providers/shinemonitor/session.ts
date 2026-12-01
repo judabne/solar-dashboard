@@ -297,19 +297,6 @@ function parseLatestFromDay(
   return parsed
 }
 
-function isNewerLatestRow(candidate: LatestRealtimeRow, current: LatestRealtimeRow | null) {
-  if (!current) {
-    return true
-  }
-  const candidateMs = candidate.inverterUpdatedAt
-    ? new Date(candidate.inverterUpdatedAt).getTime()
-    : Number.NEGATIVE_INFINITY
-  const currentMs = current.inverterUpdatedAt
-    ? new Date(current.inverterUpdatedAt).getTime()
-    : Number.NEGATIVE_INFINITY
-  return candidateMs > currentMs
-}
-
 export async function fetchShineMonitorLatest(deviceId: string) {
   const session = await loadSession(deviceId)
   if (!session) {
@@ -334,7 +321,9 @@ export async function fetchShineMonitorLatest(deviceId: string) {
       devaddr: String(fresh.device.devaddr)
     })
 
-    for (const date of plantDaysForHistoryRange(24)) {
+    const plantDays = plantDaysForHistoryRange(24)
+    for (let dayIndex = plantDays.length - 1; dayIndex >= 0; dayIndex -= 1) {
+      const date = plantDays[dayIndex]!
       let response = await shineQueryDeviceDataDayFull(fresh.token, fresh.secret, {
         ...deviceBase(),
         date
@@ -360,8 +349,9 @@ export async function fetchShineMonitorLatest(deviceId: string) {
       }
 
       const parsed = parseLatestFromDay(response.dat, date)
-      if (parsed && isNewerLatestRow(parsed, best)) {
+      if (parsed) {
         best = parsed
+        break
       }
     }
 
