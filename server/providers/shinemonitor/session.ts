@@ -3,6 +3,7 @@ import { getSql } from '../../utils/db'
 import { shineAuthenticate, shineQueryDeviceDataDayFull } from './client'
 import { fetchPlantEnergyTodayKwh } from './designatedInfo'
 import {
+  formatPlantDateYmd,
   getPlantTodayRange,
   historyWindowStart,
   plantDaysForHistoryRange,
@@ -44,10 +45,21 @@ function dedupeSortHistoryPoints(points: HistoryPoint[]): HistoryPoint[] {
   )
 }
 
+function filterPointsToPlantDays(
+  points: HistoryPoint[],
+  allowedPlantDays: ReadonlySet<string>
+): HistoryPoint[] {
+  return points.filter((point) => {
+    const ymd = formatPlantDateYmd(new Date(point.timestamp))
+    return allowedPlantDays.has(ymd)
+  })
+}
+
 function applyHistoryWindow(
   buckets: Record<ShineHistoryMetric, HistoryPoint[]>,
   rangeHours: ShineHistoryRangeHours,
-  emptyWhenNoData: Date
+  emptyWhenNoData: Date,
+  allowedPlantDays: ReadonlySet<string>
 ): {
   points: Record<ShineHistoryMetric, HistoryPoint[]>
   rangeStart: Date
@@ -59,7 +71,12 @@ function applyHistoryWindow(
     homeConsumptionW: []
   })
 
-  const all = SHINE_HISTORY_METRICS.flatMap(metric => buckets[metric])
+  const scoped = empty()
+  for (const metric of SHINE_HISTORY_METRICS) {
+    scoped[metric] = filterPointsToPlantDays(buckets[metric], allowedPlantDays)
+  }
+
+  const all = SHINE_HISTORY_METRICS.flatMap(metric => scoped[metric])
   if (!all.length) {
     return { points: empty(), rangeStart: emptyWhenNoData, rangeEnd: emptyWhenNoData }
   }
@@ -75,7 +92,7 @@ function applyHistoryWindow(
   const points = empty()
   for (const metric of SHINE_HISTORY_METRICS) {
     points[metric] = dedupeSortHistoryPoints(
-      buckets[metric].filter(p => new Date(p.timestamp).getTime() >= windowStartMs)
+      scoped[metric].filter(p => new Date(p.timestamp).getTime() >= windowStartMs)
     )
   }
 
@@ -412,6 +429,8 @@ export async function fetchShineMonitorHistory(
   }
   const fresh = await ensureFreshSession(deviceId, session)
   const buckets = empty()
+  const plantDays = plantDaysForHistoryRange(rangeHours)
+  const allowedPlantDays = new Set(plantDays)
 
   const deviceBase = {
     pn: fresh.device.pn,
@@ -420,7 +439,7 @@ export async function fetchShineMonitorHistory(
     devaddr: String(fresh.device.devaddr)
   }
 
-  for (const date of plantDaysForHistoryRange(rangeHours)) {
+  for (const date of plantDays) {
     const response = await shineQueryDeviceDataDayFull(fresh.token, fresh.secret, {
       ...deviceBase,
       date
@@ -433,7 +452,12 @@ export async function fetchShineMonitorHistory(
     }
   }
 
-  const { points, rangeStart, rangeEnd } = applyHistoryWindow(buckets, rangeHours, dayStart)
+  const { points, rangeStart, rangeEnd } = applyHistoryWindow(
+    buckets,
+    rangeHours,
+    dayStart,
+    allowedPlantDays
+  )
 
   return {
     available: true,

@@ -1,5 +1,5 @@
 import type { BatteryStatus, HistoryPoint } from '#shared/types/readings'
-import { parsePlantDateTimeString } from './dates'
+import { formatPlantDateYmd, parsePlantDateTimeString } from './dates'
 import type { ShineMonitorDataResponse, ShineMonitorDataRow } from './types'
 
 const FIELD_ALIASES: Record<string, string[]> = {
@@ -155,8 +155,8 @@ function combinePlantDateTime(
   tsField: string | undefined,
   plantDateYmd?: string
 ): string | null {
-  const datePart = idField?.trim().replace(/\//g, '-').match(/^(\d{4}-\d{2}-\d{2})/)?.[1]
-    ?? plantDateYmd
+  const datePart = plantDateYmd
+    ?? idField?.trim().replace(/\//g, '-').match(/^(\d{4}-\d{2}-\d{2})/)?.[1]
   const timeSource = tsField?.trim() || idField?.trim()
   const timePart = timeSource?.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/)
   if (!datePart || !timePart) {
@@ -170,8 +170,19 @@ function parseTimestamp(
   tsField: string | undefined,
   plantDateYmd?: string
 ): string | null {
+  // Day-bucket API: anchor wall clock to the queried plant calendar date (ignore stale dates).
+  if (plantDateYmd) {
+    const time = extractWallClockTime(tsField) ?? extractWallClockTime(idField)
+    if (time) {
+      const anchored = parsePlantDateTimeString(`${plantDateYmd} ${time}`)
+      if (anchored) {
+        return anchored.toISOString()
+      }
+    }
+  }
+
   const fromUnix = parseUnixMillis(idField) ?? parseUnixMillis(tsField)
-  if (fromUnix) {
+  if (fromUnix && (!plantDateYmd || formatPlantDateYmd(fromUnix) === plantDateYmd)) {
     return fromUnix.toISOString()
   }
 
@@ -213,7 +224,7 @@ function parseTimestamp(
       return asDate.toISOString()
     }
   }
-  if (idField) {
+  if (idField && !plantDateYmd) {
     const fallback = new Date(idField.replace(/\//g, '-'))
     if (!Number.isNaN(fallback.getTime())) {
       return fallback.toISOString()

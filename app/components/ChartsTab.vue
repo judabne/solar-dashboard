@@ -52,6 +52,17 @@ if (import.meta.client) {
 const solarSeries = computed(() => history.value?.series.find(s => s.metric === 'solarGenerationW'))
 const gridSeries = computed(() => history.value?.series.find(s => s.metric === 'gridPowerW'))
 const loadSeries = computed(() => history.value?.series.find(s => s.metric === 'homeConsumptionW'))
+
+const chartTimeBounds = computed(() => {
+  const range = history.value
+  if (!range?.rangeStart || !range?.rangeEnd) {
+    return null
+  }
+  return {
+    min: new Date(range.rangeStart).getTime(),
+    max: new Date(range.rangeEnd).getTime()
+  }
+})
 </script>
 
 <template>
@@ -141,6 +152,8 @@ const loadSeries = computed(() => history.value?.series.find(s => s.metric === '
           title="Solar Generation"
           unit="W"
           :points="toChartPoints(solarSeries)"
+          :x-min="chartTimeBounds?.min"
+          :x-max="chartTimeBounds?.max"
           :line-color="METRIC_COLORS.solar.line"
           :fill-color="METRIC_COLORS.solar.fill"
         />
@@ -148,6 +161,8 @@ const loadSeries = computed(() => history.value?.series.find(s => s.metric === '
           title="Grid Power"
           unit="W"
           :points="toChartPoints(gridSeries)"
+          :x-min="chartTimeBounds?.min"
+          :x-max="chartTimeBounds?.max"
           :show-zero-baseline="true"
           :line-color="METRIC_COLORS.grid.line"
           :fill-color="METRIC_COLORS.grid.fill"
@@ -157,6 +172,8 @@ const loadSeries = computed(() => history.value?.series.find(s => s.metric === '
           unit="W"
           :points="toChartPoints(loadSeries)"
           :comparison-points="toChartPoints(solarSeries)"
+          :x-min="chartTimeBounds?.min"
+          :x-max="chartTimeBounds?.max"
           compare-consumption
         />
         <TimeSeriesChart
