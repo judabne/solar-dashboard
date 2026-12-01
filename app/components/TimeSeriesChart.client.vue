@@ -42,6 +42,9 @@ const props = withDefaults(
     unavailableMessage?: string | null
     lineColor?: string
     fillColor?: string
+    /** Fixed time axis (ms); keeps “24 hours” / “3 days” aligned with the server window. */
+    xMin?: number
+    xMax?: number
   }>(),
   {
     lineColor: METRIC_COLORS.solar.line,
@@ -157,6 +160,8 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
   scales: {
     x: {
       type: 'time',
+      ...(props.xMin !== undefined ? { min: props.xMin } : {}),
+      ...(props.xMax !== undefined ? { max: props.xMax } : {}),
       ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 6 },
       grid: { display: false }
     },
