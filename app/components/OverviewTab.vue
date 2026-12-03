@@ -9,6 +9,8 @@ import {
   formatPercent,
   formatReadingTimestamp
 } from '~/utils/format'
+import { isWinterSnowSceneSeason } from '~/utils/winterSnowSeason'
+import WinterSnowScene from '~/components/WinterSnowScene.vue'
 
 const { activeTab } = useMainTab()
 const { readings, loading, error, refresh } = useLatestReadings()
@@ -82,11 +84,14 @@ const batteryPowerDirectionStyle = computed(() => {
   }
   return undefined
 })
+
+const showWinterSnowScene = computed(() => isWinterSnowSceneSeason())
 </script>
 
 <template>
   <div
     class="page-shell"
+    :class="showWinterSnowScene && 'flex min-h-full flex-col pb-0'"
     data-testid="overview-tab"
   >
     <div
@@ -221,5 +226,10 @@ const batteryPowerDirectionStyle = computed(() => {
         <span v-else>—</span>
       </p>
     </div>
+
+    <WinterSnowScene
+      v-if="showWinterSnowScene"
+      class="mt-4 min-h-0 flex-1"
+    />
   </div>
 </template>
