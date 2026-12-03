@@ -4,6 +4,10 @@
 @theme static {
   --font-sans: 'Public Sans', sans-serif;
 
+  --color-dashboard-charge: #16a34a;
+  --color-dashboard-discharge: #dc2626;
+  --color-chart-muted: #94a3b8;
+
   --color-green-50: #EFFDF5;
   --color-green-100: #D9FBE8;
   --color-green-200: #B3F5D1;

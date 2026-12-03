@@ -1,4 +1,4 @@
-import type { BatteryStatus, HistoryResponse, NormalizedReadings } from '#shared/types/readings'
+import type { HistoryResponse, NormalizedReadings } from '#shared/types/readings'
 import { fetchBataliLatest, getBataliStatus } from '../providers/batali'
 import type { ShineHistoryRangeHours } from '../providers/shinemonitor/dates'
 import {
@@ -16,7 +16,10 @@ export async function getLatestReadings(deviceId: string): Promise<NormalizedRea
   ])
 
   const inverterUpdatedAt = shine.readings?.inverterUpdatedAt ?? null
+  const shineBatteryPowerW = shine.readings?.batteryPowerW ?? null
   const batteryUpdatedAt = batali.readings?.batteryUpdatedAt ?? null
+
+  const batteryPowerW = shineBatteryPowerW
   const bataliProviderError = batali.error
     ?? (!bataliStatus.available ? bataliStatus.message : null)
 
@@ -33,7 +36,7 @@ export async function getLatestReadings(deviceId: string): Promise<NormalizedRea
     gridPowerW: shine.readings?.gridPowerW ?? null,
     homeConsumptionW: shine.readings?.homeConsumptionW ?? null,
     batteryPercent: batali.readings?.batteryPercent ?? null,
-    batteryStatus: (batali.readings?.batteryStatus ?? 'unknown') as BatteryStatus,
+    batteryPowerW,
     workState: shine.readings?.workState ?? null,
     providers: {
       shinemonitor: {
@@ -86,11 +89,19 @@ export async function getHistoryReadings(
       },
       {
         metric: 'batteryPercent',
-        label: 'Battery',
+        label: 'Battery %',
         unit: '%',
         available: false,
         message: 'Battery percentage requires a verified SoC source (Batali integration pending).',
         points: []
+      },
+      {
+        metric: 'batteryPowerW',
+        label: 'Battery Wattage',
+        unit: 'W',
+        available: shine.available,
+        message: shine.message,
+        points: shine.points.batteryPowerW
       }
     ]
   }

@@ -19,19 +19,19 @@ import {
   extractHistoryPoints,
   extractLatestFromHistoryFallback,
   extractLatestRealtimeRow,
-  type LatestRealtimeRow
+  type LatestRealtimeRow,
+  type ShineHistoryMetric
 } from './normalize'
 import type { HistoryPoint } from '#shared/types/readings'
 import type { ShineMonitorStoredSession } from './types'
 
 const PROVIDER = 'shinemonitor'
 
-type ShineHistoryMetric = 'solarGenerationW' | 'gridPowerW' | 'homeConsumptionW'
-
 const SHINE_HISTORY_METRICS: ShineHistoryMetric[] = [
   'solarGenerationW',
   'gridPowerW',
-  'homeConsumptionW'
+  'homeConsumptionW',
+  'batteryPowerW'
 ]
 
 function dedupeSortHistoryPoints(points: HistoryPoint[]): HistoryPoint[] {
@@ -68,7 +68,8 @@ function applyHistoryWindow(
   const empty = (): Record<ShineHistoryMetric, HistoryPoint[]> => ({
     solarGenerationW: [],
     gridPowerW: [],
-    homeConsumptionW: []
+    homeConsumptionW: [],
+    batteryPowerW: []
   })
 
   const scoped = empty()
@@ -298,6 +299,7 @@ function latestRowHasValues(row: LatestRealtimeRow) {
     || row.solarGenerationW !== null
     || row.gridPowerW !== null
     || row.homeConsumptionW !== null
+    || row.batteryPowerW !== null
   )
 }
 
@@ -391,6 +393,7 @@ export async function fetchShineMonitorLatest(deviceId: string) {
         solarGeneratedTodayKwh,
         gridPowerW: best.gridPowerW,
         homeConsumptionW: best.homeConsumptionW,
+        batteryPowerW: best.batteryPowerW ?? null,
         workState: best.workState
       }
     }
@@ -412,7 +415,8 @@ export async function fetchShineMonitorHistory(
   const empty = (): Record<ShineHistoryMetric, HistoryPoint[]> => ({
     solarGenerationW: [],
     gridPowerW: [],
-    homeConsumptionW: []
+    homeConsumptionW: [],
+    batteryPowerW: []
   })
 
   const { start: dayStart } = getPlantTodayRange()

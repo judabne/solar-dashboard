@@ -16,7 +16,7 @@ import {
 import zoomPlugin from 'chartjs-plugin-zoom'
 import 'chartjs-adapter-date-fns'
 import { Line } from 'vue-chartjs'
-import type { ChartData, ChartOptions } from 'chart.js'
+import type { ChartData, ChartOptions, ScriptableLineSegmentContext } from 'chart.js'
 
 Chart.register(
   LineController,
@@ -38,7 +38,11 @@ const props = withDefaults(
     points: Array<{ x: number, y: number | null }>
     comparisonPoints?: Array<{ x: number, y: number | null }>
     compareConsumption?: boolean
+    /** Positive = green (charging), negative = red (discharging); pass flipped chart values. */
+    colorCodeChargeDirection?: boolean
     showZeroBaseline?: boolean
+    /** Dashed horizontal line at y = 0 (use with `showZeroBaseline`). */
+    dottedZeroLine?: boolean
     unavailableMessage?: string | null
     lineColor?: string
     fillColor?: string
@@ -71,30 +75,114 @@ const chartEvents = computed(() =>
   isCoarsePointer.value ? chartEventsCoarse : chartEventsFine
 )
 
-const chartData = computed<ChartData<'line'>>(() => {
-  if (props.compareConsumption && props.comparisonPoints?.length) {
-    const solarByTime = new Map(props.comparisonPoints.map(p => [p.x, p.y]))
-    const segments: Array<{ x: number, y: number | null, color: string }> = []
+const ZERO_LINE_DATASET_LABEL = '__zero__'
 
-    for (const point of props.points) {
+function zeroLineTimeSpan(): { xMin: number, xMax: number } | null {
+  if (props.xMin !== undefined && props.xMax !== undefined) {
+    return { xMin: props.xMin, xMax: props.xMax }
+  }
+  const xs = props.points.map(p => p.x)
+  if (!xs.length) {
+    return null
+  }
+  return { xMin: Math.min(...xs), xMax: Math.max(...xs) }
+}
+
+function withZeroReferenceLine(data: ChartData<'line'>): ChartData<'line'> {
+  if (!props.dottedZeroLine) {
+    return data
+  }
+  const span = zeroLineTimeSpan()
+  if (!span) {
+    return data
+  }
+
+  return {
+    datasets: [
+      ...data.datasets,
+      {
+        label: ZERO_LINE_DATASET_LABEL,
+        data: [
+          { x: span.xMin, y: 0 },
+          { x: span.xMax, y: 0 }
+        ],
+        borderColor: METRIC_COLORS.chartMuted,
+        borderWidth: 1.5,
+        borderDash: [6, 4],
+        pointRadius: 0,
+        pointHitRadius: 0,
+        fill: false,
+        tension: 0,
+        order: -1
+      }
+    ]
+  }
+}
+
+function segmentColorsFromPoints(
+  points: Array<{ x: number, y: number | null }>,
+  colorForPoint: (point: { x: number, y: number | null }) => string
+) {
+  const segments = points.map(point => ({
+    ...point,
+    color: colorForPoint(point)
+  }))
+
+  return {
+    datasets: [
+      {
+        label: props.title,
+        data: segments.map(p => ({ x: p.x, y: p.y })),
+        segment: {
+          borderColor: (ctx: ScriptableLineSegmentContext) =>
+            segments[ctx.p1DataIndex]?.color ?? METRIC_COLORS.chartMuted
+        },
+        borderWidth: 2,
+        pointRadius: 0,
+        tension: 0.2,
+        spanGaps: false
+      }
+    ]
+  }
+}
+
+const chartData = computed<ChartData<'line'>>(() => {
+  let data: ChartData<'line'>
+
+  if (props.colorCodeChargeDirection) {
+    data = segmentColorsFromPoints(props.points, (point) => {
+      if (point.y === null) {
+        return METRIC_COLORS.chartMuted
+      }
+      if (point.y > 0) {
+        return METRIC_COLORS.consumptionBelowSolar
+      }
+      if (point.y < 0) {
+        return METRIC_COLORS.consumptionAboveSolar
+      }
+      return METRIC_COLORS.chartMuted
+    })
+  } else if (props.compareConsumption && props.comparisonPoints?.length) {
+    const solarByTime = new Map(props.comparisonPoints.map(p => [p.x, p.y]))
+
+    data = segmentColorsFromPoints(props.points, (point) => {
       const solar = solarByTime.get(point.x)
-      let color = '#94a3b8'
       if (point.y !== null && solar !== null && solar !== undefined) {
-        color = point.y <= solar
+        return point.y <= solar
           ? METRIC_COLORS.consumptionBelowSolar
           : METRIC_COLORS.consumptionAboveSolar
       }
-      segments.push({ ...point, color })
-    }
-
-    return {
+      return METRIC_COLORS.chartMuted
+    })
+  } else {
+    data = {
       datasets: [
         {
           label: props.title,
-          data: segments.map(p => ({ x: p.x, y: p.y })),
-          segment: {
-            borderColor: ctx => segments[ctx.p1DataIndex]?.color ?? '#94a3b8'
-          },
+          data: props.points,
+          borderColor: props.lineColor,
+          backgroundColor: props.fillColor,
+          fill: false,
           borderWidth: 2,
           pointRadius: 0,
           tension: 0.2,
@@ -104,21 +192,7 @@ const chartData = computed<ChartData<'line'>>(() => {
     }
   }
 
-  return {
-    datasets: [
-      {
-        label: props.title,
-        data: props.points,
-        borderColor: props.lineColor,
-        backgroundColor: props.fillColor,
-        fill: false,
-        borderWidth: 2,
-        pointRadius: 0,
-        tension: 0.2,
-        spanGaps: false
-      }
-    ]
-  }
+  return withZeroReferenceLine(data)
 })
 
 const chartOptions = computed<ChartOptions<'line'>>(() => ({
@@ -132,6 +206,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
   plugins: {
     legend: { display: false },
     tooltip: {
+      filter: item => item.dataset.label !== ZERO_LINE_DATASET_LABEL,
       callbacks: {
         label: (ctx) => {
           const y = ctx.parsed.y
@@ -150,12 +225,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
         pinch: { enabled: !isCoarsePointer.value },
         mode: 'x'
       }
-    },
-    ...(props.showZeroBaseline
-      ? {
-          annotation: undefined
-        }
-      : {})
+    }
   },
   scales: {
     x: {
@@ -181,9 +251,10 @@ function resetZoom() {
 
 <template>
   <UCard
+    class="h-full"
     :ui="{
-      root: `${dashboardSurfaceBorder} h-full`,
-      body: 'flex h-full flex-col'
+      root: `${dashboardSurfaceBorder} h-full min-h-0`,
+      body: 'flex min-h-0 flex-1 flex-col'
     }"
   >
     <div class="flex items-center justify-between gap-2 mb-3">
@@ -206,7 +277,7 @@ function resetZoom() {
       {{ unavailableMessage }}
     </p>
 
-    <div class="h-52 min-h-52 flex-1 touch-pan-y sm:h-64 md:h-72">
+    <div class="h-52 min-h-52 shrink-0 touch-pan-y sm:h-60 md:h-64">
       <Line
         v-if="points.length"
         ref="chartRef"

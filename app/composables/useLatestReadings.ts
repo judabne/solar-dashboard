@@ -2,7 +2,7 @@ import type { NormalizedReadings } from '#shared/types/readings'
 import { isClient } from '~/utils/clientOnly'
 import { toDisplayMessage } from '~/utils/errors'
 
-const REFRESH_MS = 2 * 60_000
+const REFRESH_MS = 5 * 60_000
 
 const readings = ref<NormalizedReadings | null>(null)
 const loading = ref(false)

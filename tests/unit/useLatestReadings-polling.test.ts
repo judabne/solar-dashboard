@@ -9,7 +9,7 @@ import {
 import { countLatestFetches, getFetchMock } from '../helpers/fetch-mock'
 import { resetAppStateForTests } from '../helpers/reset-app-state'
 
-const POLL_MS = 2 * 60_000
+const POLL_MS = 5 * 60_000
 
 const PollingHarness = defineComponent({
   template: '<div data-testid="polling-harness" />',
