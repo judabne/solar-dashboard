@@ -1,0 +1,334 @@
+<script setup lang="ts">
+import deerRunSprite from '~/assets/images/christmas/deer-run-sprite.webp'
+import { isClient } from '~/utils/clientOnly'
+
+/** Derek Liu — https://dribbble.com/shots/23940543-Deer-run-cycle (green removed) */
+const deerRunFrames = 24
+const deerRunFrameWidthPx = 70
+const deerRunFrameHeightPx = 73
+
+const deerEl = ref<HTMLElement | null>(null)
+let deerWaitTimer: ReturnType<typeof setTimeout> | undefined
+let deerSweepAnimation: Animation | undefined
+
+function randomDeerWaitMs() {
+  return 10_000 + Math.random() * 10_000
+}
+
+function randomDeerSweepMs() {
+  return (10_000 + Math.random() * 4_000) * 0.6
+}
+
+function cancelDeerSweep() {
+  if (deerWaitTimer !== undefined) {
+    clearTimeout(deerWaitTimer)
+    deerWaitTimer = undefined
+  }
+  deerSweepAnimation?.cancel()
+  deerSweepAnimation = undefined
+}
+
+async function runDeerSweep() {
+  const el = deerEl.value
+  if (!el || !isClient()) {
+    return
+  }
+
+  const toRight = Math.random() >= 0.5
+  const width = deerRunFrameWidthPx
+  const start = toRight ? -width : window.innerWidth
+  const end = toRight ? window.innerWidth : -width
+
+  el.style.opacity = '1'
+  el.style.transform = toRight ? 'scaleX(1)' : 'scaleX(-1)'
+  el.style.left = `${start}px`
+
+  deerSweepAnimation = el.animate(
+    [
+      { left: `${start}px` },
+      { left: `${end}px` }
+    ],
+    {
+      duration: randomDeerSweepMs(),
+      easing: 'linear',
+      fill: 'forwards'
+    }
+  )
+
+  try {
+    await deerSweepAnimation.finished
+  } catch {
+    return
+  }
+
+  el.style.opacity = '0'
+  deerWaitTimer = setTimeout(runDeerSweep, randomDeerWaitMs())
+}
+
+onMounted(() => {
+  if (!isClient()) {
+    return
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return
+  }
+  const el = deerEl.value
+  if (el) {
+    el.style.opacity = '0'
+  }
+  deerWaitTimer = setTimeout(runDeerSweep, randomDeerWaitMs())
+})
+
+onUnmounted(cancelDeerSweep)
+
+const flakes = [
+  { x: 5, delay: 0, duration: 7, size: 14, drift: 18 },
+  { x: 12, delay: 1.4, duration: 8.5, size: 11, drift: -22 },
+  { x: 19, delay: 0.6, duration: 6.5, size: 16, drift: 14 },
+  { x: 26, delay: 2.2, duration: 9, size: 12, drift: -16 },
+  { x: 33, delay: 0.3, duration: 7.5, size: 15, drift: 20 },
+  { x: 40, delay: 1.8, duration: 8, size: 11, drift: -12 },
+  { x: 47, delay: 3.1, duration: 6.8, size: 14, drift: 24 },
+  { x: 54, delay: 0.9, duration: 9.5, size: 12, drift: -18 },
+  { x: 61, delay: 2.6, duration: 7.2, size: 16, drift: 10 },
+  { x: 68, delay: 1.1, duration: 8.8, size: 11, drift: -14 },
+  { x: 75, delay: 4.0, duration: 7.8, size: 13, drift: 16 },
+  { x: 82, delay: 5.2, duration: 8.2, size: 12, drift: -20 },
+  { x: 89, delay: 4.5, duration: 6.2, size: 15, drift: 22 },
+  { x: 96, delay: 5.8, duration: 9.2, size: 11, drift: -10 },
+  { x: 8, delay: 6.4, duration: 7.4, size: 14, drift: 12 },
+  { x: 22, delay: 3.8, duration: 8.6, size: 13, drift: -24 },
+  { x: 36, delay: 7.0, duration: 6.9, size: 16, drift: 8 },
+  { x: 50, delay: 6.1, duration: 7.6, size: 12, drift: -16 },
+  { x: 64, delay: 7.5, duration: 8.4, size: 14, drift: 14 },
+  { x: 78, delay: 2.0, duration: 7.1, size: 11, drift: -18 },
+  { x: 92, delay: 6.8, duration: 9.0, size: 13, drift: 10 }
+] as const
+</script>
+
+<template>
+  <div
+    class="snow-scene"
+    aria-hidden="true"
+  >
+    <div class="snow-scene__flakes">
+      <span
+        v-for="(flake, index) in flakes"
+        :key="index"
+        class="snow-scene__flake"
+        :style="{
+          'left': `${flake.x}%`,
+          'animationDelay': `${flake.delay}s`,
+          'animationDuration': `${flake.duration}s`,
+          'width': `${flake.size}px`,
+          'height': `${flake.size}px`,
+          '--flake-drift': `${flake.drift}px`
+        }"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          class="size-full"
+          fill="none"
+          aria-hidden="true"
+        >
+          <g
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          >
+            <line
+              x1="12"
+              y1="2"
+              x2="12"
+              y2="22"
+            />
+            <line
+              x1="4"
+              y1="7"
+              x2="20"
+              y2="17"
+            />
+            <line
+              x1="20"
+              y1="7"
+              x2="4"
+              y2="17"
+            />
+            <line
+              x1="12"
+              y1="6"
+              x2="9"
+              y2="9"
+            />
+            <line
+              x1="12"
+              y1="6"
+              x2="15"
+              y2="9"
+            />
+            <line
+              x1="12"
+              y1="18"
+              x2="9"
+              y2="15"
+            />
+            <line
+              x1="12"
+              y1="18"
+              x2="15"
+              y2="15"
+            />
+          </g>
+        </svg>
+      </span>
+    </div>
+
+    <div
+      ref="deerEl"
+      class="snow-scene__deer"
+      :style="{
+        'width': `${deerRunFrameWidthPx}px`,
+        'height': `${deerRunFrameHeightPx}px`,
+        'backgroundImage': `url(${deerRunSprite})`,
+        '--deer-run-frames': deerRunFrames,
+        '--deer-run-offset': `${-deerRunFrames * deerRunFrameWidthPx}px`
+      }"
+    />
+
+    <svg
+      class="snow-scene__ground"
+      viewBox="0 0 100 32"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M0 14 Q12 6 25 10 T50 8 T75 11 T100 7 L100 32 L0 32 Z"
+        class="snow-scene__ground-fill"
+      />
+    </svg>
+  </div>
+</template>
+
+<style scoped>
+.snow-scene {
+  --snow-ground-fill: #ffffff;
+  --snow-sky: linear-gradient(
+    180deg,
+    var(--ui-bg) 0%,
+    var(--ui-bg) 22%,
+    color-mix(in srgb, var(--ui-bg) 78%, #7dd3fc) 58%,
+    color-mix(in srgb, var(--ui-bg) 32%, #60a5fa) 100%
+  );
+
+  position: relative;
+  width: 100vw;
+  max-width: 100vw;
+  min-height: 9rem;
+  margin-right: calc(50% - 50vw);
+  margin-left: calc(50% - 50vw);
+  overflow: hidden;
+  background: var(--snow-sky);
+  pointer-events: none;
+  user-select: none;
+}
+
+:global(.dark) .snow-scene {
+  --snow-ground-fill: #f1f5f9;
+  --snow-sky: linear-gradient(
+    180deg,
+    var(--ui-bg) 0%,
+    var(--ui-bg) 26%,
+    color-mix(in srgb, var(--ui-bg) 88%, #1e3a8a) 62%,
+    color-mix(in srgb, var(--ui-bg) 62%, #2563eb) 100%
+  );
+}
+
+.snow-scene__deer {
+  position: absolute;
+  z-index: 2;
+  bottom: 1.1rem;
+  left: 0;
+  opacity: 0;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: calc(var(--deer-run-frames) * 100%) 100%;
+  transform-origin: bottom center;
+  animation: deer-run-cycle 1.2s steps(24) infinite;
+  will-change: left, transform;
+}
+
+@keyframes deer-run-cycle {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: var(--deer-run-offset) 0;
+  }
+}
+
+.snow-scene__ground {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+}
+
+.snow-scene__ground-fill {
+  fill: var(--snow-ground-fill);
+}
+
+.snow-scene__flakes {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+}
+
+.snow-scene__flake {
+  position: absolute;
+  top: 0;
+  color: var(--snow-ground-fill);
+  opacity: 0;
+  animation: snow-scene-fall linear infinite;
+  will-change: top, transform, opacity;
+}
+
+@keyframes snow-scene-fall {
+  0% {
+    top: -12%;
+    transform: translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 0.15;
+  }
+
+  100% {
+    top: 105%;
+    transform: translateX(var(--flake-drift, 12px)) rotate(180deg);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-scene__flake {
+    top: 40%;
+    animation: none;
+    opacity: 0.55;
+  }
+
+  :global(.dark) .snow-scene__flake {
+    opacity: 0.65;
+  }
+
+  .snow-scene__deer {
+    animation: none;
+    background-position: 0 0;
+  }
+}
+</style>

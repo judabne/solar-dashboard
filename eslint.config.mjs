@@ -15,5 +15,11 @@ export default withNuxt(
         ]
       }
     }
+  },
+  {
+    files: ['app/components/WinterSnowScene.vue'],
+    rules: {
+      'better-tailwindcss/no-unknown-classes': 'off'
+    }
   }
 )
