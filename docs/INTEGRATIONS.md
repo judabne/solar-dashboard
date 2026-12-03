@@ -34,7 +34,8 @@ Optional overrides in `.env` / Vercel:
 | `queryPlantDeviceDesignatedInformation` (`energy_today`) | Solar generated today (kWh) on Overview |
 | PLoad | Home consumption (W) |
 | PGrid | Grid power (W) — import/export sign not verified |
-| work state | Battery charge direction hint only (not from batt current sign) |
+| Batt Current × Battery Voltage | Battery power (W): negative = charging, positive = discharging |
+| work state | Battery status fallback when current/voltage are missing |
 
 Battery **percentage** is not shown until a verified SoC source exists.
 

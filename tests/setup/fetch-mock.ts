@@ -9,7 +9,7 @@ const latestFixture: NormalizedReadings = {
   gridPowerW: -50,
   homeConsumptionW: 400,
   batteryPercent: null,
-  batteryStatus: 'unknown',
+  batteryPowerW: null,
   inverterUpdatedAt: '2026-10-17T20:00:00.000Z',
   batteryUpdatedAt: null
 }
@@ -29,6 +29,14 @@ const historyFixture: HistoryResponse = {
     {
       metric: 'homeConsumptionW',
       points: [{ timestamp: '2026-10-17T12:00:00.000Z', value: 300 }]
+    },
+    {
+      metric: 'batteryPowerW',
+      label: 'Battery Wattage',
+      unit: 'W',
+      available: true,
+      message: null,
+      points: [{ timestamp: '2026-10-17T12:00:00.000Z', value: -450 }]
     }
   ]
 }

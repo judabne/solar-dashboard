@@ -17,7 +17,8 @@ export interface NormalizedReadings {
   gridPowerW: number | null
   homeConsumptionW: number | null
   batteryPercent: number | null
-  batteryStatus: BatteryStatus
+  /** Signed DC power (W): negative = charging, positive = discharging (Batt Current × Battery Voltage). */
+  batteryPowerW: number | null
   workState: string | null
   providers: Record<ProviderId, ProviderSourceMeta>
 }
@@ -28,7 +29,7 @@ export interface HistoryPoint {
 }
 
 export interface HistorySeries {
-  metric: 'solarGenerationW' | 'gridPowerW' | 'homeConsumptionW' | 'batteryPercent'
+  metric: 'solarGenerationW' | 'gridPowerW' | 'homeConsumptionW' | 'batteryPercent' | 'batteryPowerW'
   label: string
   unit: string
   available: boolean

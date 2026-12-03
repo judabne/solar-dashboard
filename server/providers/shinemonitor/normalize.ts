@@ -276,16 +276,26 @@ function pickLatestDataRow(
   return fallbackPool[fallbackPool.length - 1] ?? null
 }
 
+export function computeBatteryPowerW(
+  battCurrentA: number | null,
+  batteryVoltageV: number | null
+): number | null {
+  if (battCurrentA === null || batteryVoltageV === null) {
+    return null
+  }
+  return battCurrentA * batteryVoltageV
+}
+
 export function parseWorkStateBatteryStatus(workState: string | null): BatteryStatus {
   if (!workState) {
     return 'unknown'
   }
   const s = workState.toLowerCase()
-  if (s.includes('charg')) {
-    return 'charging'
-  }
   if (s.includes('discharg')) {
     return 'discharging'
+  }
+  if (s.includes('charg')) {
+    return 'charging'
   }
   if (s.includes('idle') || s.includes('standby') || s.includes('normal') || s.includes('正常')) {
     return 'idle'
@@ -315,11 +325,17 @@ export function extractLatestRealtimeRow(
   const workStateRaw = findFieldIndexFuzzy(titleIndex, FIELD_ALIASES.workState ?? [])
   const workState = workStateRaw === null ? null : values[workStateRaw] ?? null
 
+  const battCurrentA = readMetricValue(values, titleIndex, dat.title, 'battCurrentA')
+  const batteryVoltageV = readMetricValue(values, titleIndex, dat.title, 'batteryVoltageV')
+
   return {
     inverterUpdatedAt: updatedAt,
     solarGenerationW: readMetricValue(values, titleIndex, dat.title, 'solarGenerationW'),
     gridPowerW: readMetricValue(values, titleIndex, dat.title, 'gridPowerW'),
     homeConsumptionW: readMetricValue(values, titleIndex, dat.title, 'homeConsumptionW'),
+    battCurrentA,
+    batteryVoltageV,
+    batteryPowerW: computeBatteryPowerW(battCurrentA, batteryVoltageV),
     workState
   }
 }
@@ -365,19 +381,50 @@ export function extractLatestFromHistoryFallback(
     solarGenerationW: values.solarGenerationW ?? null,
     gridPowerW: values.gridPowerW ?? null,
     homeConsumptionW: values.homeConsumptionW ?? null,
+    battCurrentA: null,
+    batteryVoltageV: null,
+    batteryPowerW: null,
     workState: null
   }
 }
 
+export type ShineHistoryMetric = 'solarGenerationW' | 'gridPowerW' | 'homeConsumptionW' | 'batteryPowerW'
+
 export function extractHistoryPoints(
   dat: ShineMonitorDataResponse['dat'],
-  metric: 'solarGenerationW' | 'gridPowerW' | 'homeConsumptionW',
+  metric: ShineHistoryMetric,
   plantDateYmd?: string
 ): HistoryPoint[] {
   if (!dat?.row?.length || !dat.title?.length) {
     return []
   }
   const titleIndex = buildTitleIndex(dat.title)
+
+  if (metric === 'batteryPowerW') {
+    if (
+      findMetricColumnIndex(titleIndex, dat.title, 'battCurrentA') === null
+      || findMetricColumnIndex(titleIndex, dat.title, 'batteryVoltageV') === null
+    ) {
+      return []
+    }
+
+    const points: HistoryPoint[] = []
+    for (const row of dat.row) {
+      const values = rowValues(row)
+      const timestamp = extractRowTimestamp(values, titleIndex, plantDateYmd)
+      if (!timestamp) {
+        continue
+      }
+      const battCurrentA = readMetricValue(values, titleIndex, dat.title, 'battCurrentA')
+      const batteryVoltageV = readMetricValue(values, titleIndex, dat.title, 'batteryVoltageV')
+      points.push({
+        timestamp,
+        value: computeBatteryPowerW(battCurrentA, batteryVoltageV)
+      })
+    }
+    return points
+  }
+
   if (findMetricColumnIndex(titleIndex, dat.title, metric) === null) {
     return []
   }

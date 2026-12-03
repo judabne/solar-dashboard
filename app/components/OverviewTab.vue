@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { overviewScrollPaneKey } from '~/composables/mainTabScroll'
 import { isClient } from '~/utils/clientOnly'
-import { formatKilowattHours, formatWatts, formatPercent, formatReadingTimestamp } from '~/utils/format'
+import { DASHBOARD_COLOR_CLASS, DASHBOARD_COLORS } from '#shared/dashboardColors'
+import {
+  formatBatteryPowerLine,
+  formatKilowattHours,
+  formatWatts,
+  formatPercent,
+  formatReadingTimestamp
+} from '~/utils/format'
 
 const { activeTab } = useMainTab()
 const { readings, loading, error, refresh } = useLatestReadings()
@@ -43,7 +50,7 @@ const homeConsumptionValueClass = computed(() => {
   if (home === null || home === undefined || solar === null || solar === undefined) {
     return ''
   }
-  return home > solar ? 'text-[#dc2626]' : ''
+  return home > solar ? DASHBOARD_COLOR_CLASS.dischargeText : ''
 })
 
 const batteryValue = computed(() => {
@@ -52,6 +59,32 @@ const batteryValue = computed(() => {
     return 'Soon'
   }
   return formatPercent(pct)
+})
+
+const batteryPowerLine = computed(() => formatBatteryPowerLine(readings.value?.batteryPowerW))
+
+const batteryPowerIcon = computed(() => {
+  switch (batteryPowerLine.value?.status) {
+    case 'charging':
+      return 'i-lucide-arrow-up'
+    case 'discharging':
+      return 'i-lucide-arrow-down'
+    case 'idle':
+      return 'i-lucide-minus'
+    default:
+      return null
+  }
+})
+
+const batteryPowerDirectionStyle = computed(() => {
+  const status = batteryPowerLine.value?.status
+  if (status === 'charging') {
+    return { color: DASHBOARD_COLORS.charge }
+  }
+  if (status === 'discharging') {
+    return { color: DASHBOARD_COLORS.discharge }
+  }
+  return undefined
 })
 </script>
 
@@ -155,12 +188,18 @@ const batteryValue = computed(() => {
         :loading="loading"
       >
         <template #subtitle>
-          <div
-            v-if="!loading"
-            class="mt-2"
+          <p
+            v-if="!loading && batteryPowerLine"
+            class="inline-flex items-center gap-1 text-sm text-muted"
           >
-            <BatteryStatusIndicator :status="readings?.batteryStatus ?? 'unknown'" />
-          </div>
+            <UIcon
+              v-if="batteryPowerIcon"
+              :name="batteryPowerIcon"
+              class="size-5 shrink-0"
+              :style="batteryPowerDirectionStyle"
+            />
+            <span>{{ batteryPowerLine.watts }}</span>
+          </p>
         </template>
       </MetricCard>
     </div>

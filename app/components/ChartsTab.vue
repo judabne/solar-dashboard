@@ -31,6 +31,14 @@ function toChartPoints(series?: HistoryResponse['series'][number]) {
   }))
 }
 
+/** Invert sign for display: charging up (positive), discharging down (negative). */
+function toBatteryChargeChartPoints(series?: HistoryResponse['series'][number]) {
+  return (series?.points ?? []).map(p => ({
+    x: new Date(p.timestamp).getTime(),
+    y: p.value === null ? null : -p.value
+  }))
+}
+
 if (import.meta.client) {
   watch(rangeHours, (hours) => {
     if (activeTab.value === 'charts') {
@@ -52,6 +60,7 @@ if (import.meta.client) {
 const solarSeries = computed(() => history.value?.series.find(s => s.metric === 'solarGenerationW'))
 const gridSeries = computed(() => history.value?.series.find(s => s.metric === 'gridPowerW'))
 const loadSeries = computed(() => history.value?.series.find(s => s.metric === 'homeConsumptionW'))
+const batteryPowerSeries = computed(() => history.value?.series.find(s => s.metric === 'batteryPowerW'))
 
 const chartTimeBounds = computed(() => {
   const range = history.value
@@ -138,8 +147,9 @@ const chartTimeBounds = computed(() => {
 
     <div
       v-if="loading || !history"
-      class="space-y-4"
+      class="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-3 md:gap-5"
     >
+      <USkeleton class="h-64 w-full" />
       <USkeleton class="h-64 w-full" />
       <USkeleton class="h-64 w-full" />
       <USkeleton class="h-64 w-full" />
@@ -147,8 +157,9 @@ const chartTimeBounds = computed(() => {
     </div>
 
     <template v-else-if="history">
-      <div class="grid gap-4 md:grid-cols-2 md:gap-5">
+      <div class="grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
         <TimeSeriesChart
+          class="h-full"
           title="Solar Generation"
           unit="W"
           :points="toChartPoints(solarSeries)"
@@ -158,6 +169,7 @@ const chartTimeBounds = computed(() => {
           :fill-color="METRIC_COLORS.solar.fill"
         />
         <TimeSeriesChart
+          class="h-full"
           title="Grid Power"
           unit="W"
           :points="toChartPoints(gridSeries)"
@@ -168,6 +180,7 @@ const chartTimeBounds = computed(() => {
           :fill-color="METRIC_COLORS.grid.fill"
         />
         <TimeSeriesChart
+          class="h-full"
           title="Home Consumption"
           unit="W"
           :points="toChartPoints(loadSeries)"
@@ -177,11 +190,24 @@ const chartTimeBounds = computed(() => {
           compare-consumption
         />
         <TimeSeriesChart
-          title="Battery"
+          class="h-full"
+          title="Battery %"
           unit="%"
           :points="[]"
           :line-color="METRIC_COLORS.battery.line"
           :fill-color="METRIC_COLORS.battery.fill"
+        />
+        <TimeSeriesChart
+          class="h-full"
+          title="Battery Wattage"
+          unit="W"
+          :points="toBatteryChargeChartPoints(batteryPowerSeries)"
+          :x-min="chartTimeBounds?.min"
+          :x-max="chartTimeBounds?.max"
+          :show-zero-baseline="true"
+          dotted-zero-line
+          color-code-charge-direction
+          :unavailable-message="batteryPowerSeries?.available === false ? batteryPowerSeries?.message : null"
         />
       </div>
     </template>
