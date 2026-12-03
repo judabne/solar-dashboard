@@ -21,6 +21,10 @@
   --color-green-950: #052E16;
 }
 
+@utility text-dashboard-discharge {
+  color: var(--color-dashboard-discharge);
+}
+
 @utility page-shell {
   @apply mx-auto w-full max-w-3xl px-4 pt-4 pb-6 sm:px-6 md:max-w-5xl lg:max-w-6xl;
 }
