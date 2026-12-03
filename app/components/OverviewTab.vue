@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { overviewScrollPaneKey } from '~/composables/mainTabScroll'
 import { isClient } from '~/utils/clientOnly'
-import { DASHBOARD_COLOR_CLASS, DASHBOARD_COLORS } from '#shared/dashboardColors'
+import { DASHBOARD_COLORS } from '#shared/dashboardColors'
 import {
   formatBatteryPowerLine,
   formatKilowattHours,
@@ -50,7 +50,7 @@ const homeConsumptionValueClass = computed(() => {
   if (home === null || home === undefined || solar === null || solar === undefined) {
     return ''
   }
-  return home > solar ? DASHBOARD_COLOR_CLASS.dischargeText : ''
+  return home > solar ? 'text-dashboard-discharge' : ''
 })
 
 const batteryValue = computed(() => {
@@ -77,11 +77,7 @@ const batteryPowerIcon = computed(() => {
 })
 
 const batteryPowerDirectionStyle = computed(() => {
-  const status = batteryPowerLine.value?.status
-  if (status === 'charging') {
-    return { color: DASHBOARD_COLORS.charge }
-  }
-  if (status === 'discharging') {
+  if (batteryPowerLine.value?.status === 'discharging') {
     return { color: DASHBOARD_COLORS.discharge }
   }
   return undefined

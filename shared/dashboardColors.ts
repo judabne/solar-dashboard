@@ -18,9 +18,3 @@ export const DASHBOARD_COLORS = {
     fill: 'rgba(244, 63, 94, 0.1)'
   }
 } as const
-
-/** Tailwind utilities from @theme (`text-dashboard-charge`, etc.). */
-export const DASHBOARD_COLOR_CLASS = {
-  chargeText: 'text-dashboard-charge',
-  dischargeText: 'text-dashboard-discharge'
-} as const
