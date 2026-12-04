@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import deerRunSprite from '~/assets/images/christmas/deer-run-sprite.webp'
-import santaGif from '~/assets/images/christmas/santaclaus.gif'
 import { isClient } from '~/utils/clientOnly'
 
 /** Derek Liu — https://dribbble.com/shots/23940543-Deer-run-cycle (green removed) */
@@ -8,16 +7,9 @@ const deerRunFrames = 24
 const deerRunFrameWidthPx = 70
 const deerRunFrameHeightPx = 73
 
-/** Ugo Kawaii — https://ugokawaii.com/ (Santa Claus GIF) */
-const santaDisplayPx = 80
-
 const deerEl = ref<HTMLElement | null>(null)
-const santaEl = ref<HTMLElement | null>(null)
 let deerWaitTimer: ReturnType<typeof setTimeout> | undefined
 let deerSweepAnimation: Animation | undefined
-let santaWaitTimer: ReturnType<typeof setTimeout> | undefined
-let santaStayTimer: ReturnType<typeof setTimeout> | undefined
-let santaAnimation: Animation | undefined
 
 function randomDeerWaitMs() {
   return 10_000 + Math.random() * 10_000
@@ -34,121 +26,6 @@ function cancelDeerSweep() {
   }
   deerSweepAnimation?.cancel()
   deerSweepAnimation = undefined
-}
-
-function randomSantaWaitMs() {
-  return 12_000 + Math.random() * 14_000
-}
-
-function randomSantaStayMs() {
-  return 2_000 + Math.random() * 1_000
-}
-
-function randomSantaSlideMs() {
-  return 700 + Math.random() * 400
-}
-
-function cancelSantaAppearance() {
-  if (santaWaitTimer !== undefined) {
-    clearTimeout(santaWaitTimer)
-    santaWaitTimer = undefined
-  }
-  if (santaStayTimer !== undefined) {
-    clearTimeout(santaStayTimer)
-    santaStayTimer = undefined
-  }
-  santaAnimation?.cancel()
-  santaAnimation = undefined
-}
-
-function santaSleep(ms: number) {
-  return new Promise<void>((resolve) => {
-    santaStayTimer = setTimeout(() => {
-      santaStayTimer = undefined
-      resolve()
-    }, ms)
-  })
-}
-
-async function runSantaAppearance() {
-  const el = santaEl.value
-  if (!el || !isClient()) {
-    return
-  }
-
-  const fromRight = Math.random() >= 0.5
-  const width = el.offsetWidth || santaDisplayPx
-  const sceneWidth = el.offsetParent instanceof HTMLElement
-    ? el.offsetParent.clientWidth
-    : window.innerWidth
-  const viewport = sceneWidth
-  const visibleFraction = 0.85
-
-  let startLeft: number
-  let restLeft: number
-  let exitLeft: number
-  let facingTransform: string
-
-  if (fromRight) {
-    facingTransform = 'scaleX(1)'
-    startLeft = viewport
-    restLeft = viewport - width * visibleFraction
-    exitLeft = viewport + width * 0.05
-  } else {
-    facingTransform = 'scaleX(-1)'
-    startLeft = -width
-    restLeft = -width * (1 - visibleFraction)
-    exitLeft = -width - width * 0.05
-  }
-
-  el.style.opacity = '1'
-  el.style.transform = facingTransform
-  el.style.left = `${startLeft}px`
-
-  santaAnimation = el.animate(
-    [
-      { left: `${startLeft}px` },
-      { left: `${restLeft}px` }
-    ],
-    {
-      duration: randomSantaSlideMs(),
-      easing: 'ease-out',
-      fill: 'forwards'
-    }
-  )
-
-  try {
-    await santaAnimation.finished
-  } catch {
-    return
-  }
-
-  await santaSleep(randomSantaStayMs())
-
-  if (!santaEl.value) {
-    return
-  }
-
-  santaAnimation = el.animate(
-    [
-      { left: `${restLeft}px` },
-      { left: `${exitLeft}px` }
-    ],
-    {
-      duration: randomSantaSlideMs(),
-      easing: 'ease-in',
-      fill: 'forwards'
-    }
-  )
-
-  try {
-    await santaAnimation.finished
-  } catch {
-    return
-  }
-
-  el.style.opacity = '0'
-  santaWaitTimer = setTimeout(runSantaAppearance, randomSantaWaitMs())
 }
 
 async function runDeerSweep() {
@@ -192,20 +69,9 @@ onMounted(() => {
   if (!isClient()) {
     return
   }
-
-  const santa = santaEl.value
-  if (santa) {
-    santa.style.opacity = '0'
-  }
-  santaWaitTimer = setTimeout(
-    runSantaAppearance,
-    2_000 + Math.random() * 4_000
-  )
-
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return
   }
-
   const deer = deerEl.value
   if (deer) {
     deer.style.opacity = '0'
@@ -213,10 +79,7 @@ onMounted(() => {
   deerWaitTimer = setTimeout(runDeerSweep, randomDeerWaitMs())
 })
 
-onUnmounted(() => {
-  cancelDeerSweep()
-  cancelSantaAppearance()
-})
+onUnmounted(cancelDeerSweep)
 
 const flakes = [
   { x: 5, delay: 0, duration: 7, size: 14, drift: 18 },
@@ -390,17 +253,6 @@ const trees = [
       }"
     />
 
-    <img
-      ref="santaEl"
-      class="snow-scene__santa"
-      :src="santaGif"
-      alt=""
-      :width="santaDisplayPx"
-      :height="santaDisplayPx"
-      decoding="async"
-      draggable="false"
-    >
-
     <svg
       class="snow-scene__ground"
       viewBox="0 0 100 32"
@@ -510,20 +362,6 @@ const trees = [
   to {
     background-position: var(--deer-run-offset) 0;
   }
-}
-
-.snow-scene__santa {
-  position: absolute;
-  z-index: 2;
-  bottom: 0.85rem;
-  left: 0;
-  width: 5rem;
-  height: 5rem;
-  max-width: none;
-  opacity: 0;
-  object-fit: contain;
-  transform-origin: bottom center;
-  will-change: left, transform;
 }
 
 .snow-scene__ground {

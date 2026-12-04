@@ -94,20 +94,6 @@
   }
 }
 
-.snow-scene__santa {
-  position: absolute;
-  z-index: 2;
-  bottom: 0.85rem;
-  left: 0;
-  width: 5rem;
-  height: 5rem;
-  max-width: none;
-  opacity: 0;
-  object-fit: contain;
-  transform-origin: bottom center;
-  will-change: left, transform;
-}
-
 .snow-scene__ground {
   position: absolute;
   z-index: 1;
