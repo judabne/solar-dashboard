@@ -79,7 +79,11 @@ const batteryPowerIcon = computed(() => {
 })
 
 const batteryPowerDirectionStyle = computed(() => {
-  if (batteryPowerLine.value?.status === 'discharging') {
+  const status = batteryPowerLine.value?.status
+  if (status === 'charging') {
+    return { color: DASHBOARD_COLORS.charge }
+  }
+  if (status === 'discharging') {
     return { color: DASHBOARD_COLORS.discharge }
   }
   return undefined
