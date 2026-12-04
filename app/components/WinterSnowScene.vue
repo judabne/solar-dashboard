@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import deerRunSprite from '~/assets/images/christmas/deer-run-sprite.webp'
+import santaGif from '~/assets/images/christmas/santaclaus.gif'
 import { isClient } from '~/utils/clientOnly'
 
 /** Derek Liu — https://dribbble.com/shots/23940543-Deer-run-cycle (green removed) */
@@ -7,9 +8,16 @@ const deerRunFrames = 24
 const deerRunFrameWidthPx = 70
 const deerRunFrameHeightPx = 73
 
+/** Ugo Kawaii — https://ugokawaii.com/ (Santa Claus GIF) */
+const santaDisplayPx = 80
+
 const deerEl = ref<HTMLElement | null>(null)
+const santaEl = ref<HTMLElement | null>(null)
 let deerWaitTimer: ReturnType<typeof setTimeout> | undefined
 let deerSweepAnimation: Animation | undefined
+let santaWaitTimer: ReturnType<typeof setTimeout> | undefined
+let santaStayTimer: ReturnType<typeof setTimeout> | undefined
+let santaAnimation: Animation | undefined
 
 function randomDeerWaitMs() {
   return 10_000 + Math.random() * 10_000
@@ -26,6 +34,121 @@ function cancelDeerSweep() {
   }
   deerSweepAnimation?.cancel()
   deerSweepAnimation = undefined
+}
+
+function randomSantaWaitMs() {
+  return 12_000 + Math.random() * 14_000
+}
+
+function randomSantaStayMs() {
+  return 2_000 + Math.random() * 1_000
+}
+
+function randomSantaSlideMs() {
+  return 700 + Math.random() * 400
+}
+
+function cancelSantaAppearance() {
+  if (santaWaitTimer !== undefined) {
+    clearTimeout(santaWaitTimer)
+    santaWaitTimer = undefined
+  }
+  if (santaStayTimer !== undefined) {
+    clearTimeout(santaStayTimer)
+    santaStayTimer = undefined
+  }
+  santaAnimation?.cancel()
+  santaAnimation = undefined
+}
+
+function santaSleep(ms: number) {
+  return new Promise<void>((resolve) => {
+    santaStayTimer = setTimeout(() => {
+      santaStayTimer = undefined
+      resolve()
+    }, ms)
+  })
+}
+
+async function runSantaAppearance() {
+  const el = santaEl.value
+  if (!el || !isClient()) {
+    return
+  }
+
+  const fromRight = Math.random() >= 0.5
+  const width = el.offsetWidth || santaDisplayPx
+  const sceneWidth = el.offsetParent instanceof HTMLElement
+    ? el.offsetParent.clientWidth
+    : window.innerWidth
+  const viewport = sceneWidth
+  const visibleFraction = 0.85
+
+  let startLeft: number
+  let restLeft: number
+  let exitLeft: number
+  let facingTransform: string
+
+  if (fromRight) {
+    facingTransform = 'scaleX(1)'
+    startLeft = viewport
+    restLeft = viewport - width * visibleFraction
+    exitLeft = viewport + width * 0.05
+  } else {
+    facingTransform = 'scaleX(-1)'
+    startLeft = -width
+    restLeft = -width * (1 - visibleFraction)
+    exitLeft = -width - width * 0.05
+  }
+
+  el.style.opacity = '1'
+  el.style.transform = facingTransform
+  el.style.left = `${startLeft}px`
+
+  santaAnimation = el.animate(
+    [
+      { left: `${startLeft}px` },
+      { left: `${restLeft}px` }
+    ],
+    {
+      duration: randomSantaSlideMs(),
+      easing: 'ease-out',
+      fill: 'forwards'
+    }
+  )
+
+  try {
+    await santaAnimation.finished
+  } catch {
+    return
+  }
+
+  await santaSleep(randomSantaStayMs())
+
+  if (!santaEl.value) {
+    return
+  }
+
+  santaAnimation = el.animate(
+    [
+      { left: `${restLeft}px` },
+      { left: `${exitLeft}px` }
+    ],
+    {
+      duration: randomSantaSlideMs(),
+      easing: 'ease-in',
+      fill: 'forwards'
+    }
+  )
+
+  try {
+    await santaAnimation.finished
+  } catch {
+    return
+  }
+
+  el.style.opacity = '0'
+  santaWaitTimer = setTimeout(runSantaAppearance, randomSantaWaitMs())
 }
 
 async function runDeerSweep() {
@@ -69,17 +192,31 @@ onMounted(() => {
   if (!isClient()) {
     return
   }
+
+  const santa = santaEl.value
+  if (santa) {
+    santa.style.opacity = '0'
+  }
+  santaWaitTimer = setTimeout(
+    runSantaAppearance,
+    2_000 + Math.random() * 4_000
+  )
+
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return
   }
-  const el = deerEl.value
-  if (el) {
-    el.style.opacity = '0'
+
+  const deer = deerEl.value
+  if (deer) {
+    deer.style.opacity = '0'
   }
   deerWaitTimer = setTimeout(runDeerSweep, randomDeerWaitMs())
 })
 
-onUnmounted(cancelDeerSweep)
+onUnmounted(() => {
+  cancelDeerSweep()
+  cancelSantaAppearance()
+})
 
 const flakes = [
   { x: 5, delay: 0, duration: 7, size: 14, drift: 18 },
@@ -103,6 +240,13 @@ const flakes = [
   { x: 64, delay: 7.5, duration: 8.4, size: 14, drift: 14 },
   { x: 78, delay: 2.0, duration: 7.1, size: 11, drift: -18 },
   { x: 92, delay: 6.8, duration: 9.0, size: 13, drift: 10 }
+] as const
+
+const trees = [
+  { left: '12%', scale: 0.82 },
+  { left: '38%', scale: 1.05 },
+  { left: '57%', scale: 0.9 },
+  { left: '89%', scale: 0.74 }
 ] as const
 </script>
 
@@ -184,6 +328,57 @@ const flakes = [
     </div>
 
     <div
+      class="snow-scene__trees"
+      aria-hidden="true"
+    >
+      <svg
+        v-for="(tree, index) in trees"
+        :key="index"
+        class="snow-scene__tree"
+        viewBox="0 0 36 52"
+        :style="{
+          left: tree.left,
+          transform: `translateX(-50%) scale(${tree.scale})`
+        }"
+      >
+        <rect
+          x="15"
+          y="40"
+          width="6"
+          height="10"
+          rx="1"
+          class="snow-scene__tree-trunk"
+        />
+        <path
+          d="M18 5 L27 20 H9 Z"
+          class="snow-scene__tree-foliage"
+        />
+        <path
+          d="M18 14 L30 30 H6 Z"
+          class="snow-scene__tree-foliage"
+        />
+        <path
+          d="M18 23 L32 40 H4 Z"
+          class="snow-scene__tree-foliage"
+        />
+        <path
+          d="M11 18 L18 11 L25 18 Z"
+          class="snow-scene__tree-snow"
+        />
+        <path
+          d="M9 28 L18 20 L27 28 Z"
+          class="snow-scene__tree-snow"
+        />
+        <circle
+          cx="18"
+          cy="5"
+          r="2.2"
+          class="snow-scene__tree-star"
+        />
+      </svg>
+    </div>
+
+    <div
       ref="deerEl"
       class="snow-scene__deer"
       :style="{
@@ -194,6 +389,17 @@ const flakes = [
         '--deer-run-offset': `${-deerRunFrames * deerRunFrameWidthPx}px`
       }"
     />
+
+    <img
+      ref="santaEl"
+      class="snow-scene__santa"
+      :src="santaGif"
+      alt=""
+      :width="santaDisplayPx"
+      :height="santaDisplayPx"
+      decoding="async"
+      draggable="false"
+    >
 
     <svg
       class="snow-scene__ground"
@@ -211,13 +417,15 @@ const flakes = [
 
 <style scoped>
 .snow-scene {
+  --snow-tree-foliage: #166534;
+  --snow-tree-trunk: #78350f;
   --snow-ground-fill: #ffffff;
   --snow-sky: linear-gradient(
     180deg,
     var(--ui-bg) 0%,
-    var(--ui-bg) 22%,
-    color-mix(in srgb, var(--ui-bg) 78%, #7dd3fc) 58%,
-    color-mix(in srgb, var(--ui-bg) 32%, #60a5fa) 100%
+    var(--ui-bg) 10%,
+    color-mix(in srgb, var(--ui-bg) 58%, #7dd3fc) 38%,
+    color-mix(in srgb, var(--ui-bg) 28%, #60a5fa) 100%
   );
 
   position: relative;
@@ -227,7 +435,8 @@ const flakes = [
   margin-right: calc(50% - 50vw);
   margin-left: calc(50% - 50vw);
   overflow: hidden;
-  background: var(--snow-sky);
+  background-color: var(--ui-bg);
+  background-image: var(--snow-sky);
   pointer-events: none;
   user-select: none;
 }
@@ -236,11 +445,47 @@ const flakes = [
   --snow-ground-fill: #f1f5f9;
   --snow-sky: linear-gradient(
     180deg,
-    var(--ui-bg) 0%,
-    var(--ui-bg) 26%,
-    color-mix(in srgb, var(--ui-bg) 88%, #1e3a8a) 62%,
+    color-mix(in srgb, var(--ui-bg) 100%, #1e3a8a) 0%,
+    color-mix(in srgb, var(--ui-bg) 94%, #1e3a8a) 14%,
+    color-mix(in srgb, var(--ui-bg) 86%, #1e3a8a) 32%,
+    color-mix(in srgb, var(--ui-bg) 74%, #1e3a8a) 52%,
     color-mix(in srgb, var(--ui-bg) 62%, #2563eb) 100%
   );
+}
+
+.snow-scene__trees {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 1.35rem;
+  left: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.snow-scene__tree {
+  position: absolute;
+  bottom: 0;
+  width: 2.75rem;
+  height: auto;
+  transform-origin: bottom center;
+}
+
+.snow-scene__tree-foliage {
+  fill: var(--snow-tree-foliage);
+}
+
+.snow-scene__tree-trunk {
+  fill: var(--snow-tree-trunk);
+}
+
+.snow-scene__tree-snow {
+  fill: var(--snow-ground-fill);
+  opacity: 0.92;
+}
+
+.snow-scene__tree-star {
+  fill: #fbbf24;
 }
 
 .snow-scene__deer {
@@ -265,6 +510,20 @@ const flakes = [
   to {
     background-position: var(--deer-run-offset) 0;
   }
+}
+
+.snow-scene__santa {
+  position: absolute;
+  z-index: 2;
+  bottom: 0.85rem;
+  left: 0;
+  width: 5rem;
+  height: 5rem;
+  max-width: none;
+  opacity: 0;
+  object-fit: contain;
+  transform-origin: bottom center;
+  will-change: left, transform;
 }
 
 .snow-scene__ground {
