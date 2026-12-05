@@ -262,6 +262,7 @@ function resetZoom() {
         {{ title }}
       </h3>
       <UButton
+        v-if="!isCoarsePointer"
         size="xs"
         color="neutral"
         variant="ghost"
